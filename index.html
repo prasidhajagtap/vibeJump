@@ -1,0 +1,631 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Poornata Jump</title>
+
+<!-- Google Fonts -->
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+
+<style>
+/* ================= Poornata Jump - Single File CSS =================
+   Modern flat look (no dark-mode), mobile-first, colorful
+   ===================================================================*/
+:root{
+  --bg: #FFF7E6;
+  --panel: #FFFFFF;
+  --accent: #F57F58;   /* Poornata accent */
+  --accent-dark:#e35f3d;
+  --muted: #7a7a7a;
+  --ui: "Poppins", system-ui, -apple-system, "Segoe UI", Roboto, Arial;
+  --card-radius: 14px;
+}
+
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;font-family:var(--ui);-webkit-font-smoothing:antialiased}
+body{
+  display:flex;flex-direction:column;align-items:center;
+  background: linear-gradient(180deg,#FFF9EA,#FFF3D9);
+  color:#171717;
+}
+
+/* Header */
+.header { width:100%; max-width:420px; padding:12px 16px; display:flex; align-items:center; justify-content:space-between; }
+.title { text-align:center; flex:1; }
+.title h1 { margin:0; font-size:18px; color:var(--accent-dark); font-weight:700; }
+.title small { display:block; font-size:11px; color:var(--muted); margin-top:4px; }
+
+/* HUD */
+.hud { width:100%; max-width:420px; padding:8px 14px; display:flex; justify-content:space-between; gap:10px; }
+.stat { background:var(--panel); padding:8px 10px; border-radius:10px; font-weight:600; box-shadow:0 10px 22px rgba(13,13,13,0.06); }
+
+/* Stage */
+.stage { width:100%; max-width:420px; padding:10px; box-sizing:border-box; }
+canvas#game { width:100%; height: calc(100vh - 220px); border-radius:var(--card-radius); display:block; background: linear-gradient(180deg, rgba(255,255,255,0.7), rgba(255,246,220,0.6)); box-shadow:0 16px 40px rgba(13,13,13,0.08); }
+
+/* Controls */
+.controls { position:fixed; left:0; right:0; bottom:12px; max-width:420px; margin:0 auto; padding:8px; display:flex; justify-content:space-between; pointer-events:none; }
+.zone { width:48%; height:68px; border-radius:12px; pointer-events:auto; }
+
+/* Buttons inside controls */
+.controls .buttons { display:flex; gap:8px; align-items:center; pointer-events:auto; }
+.btn { background:var(--accent); color:#fff; padding:10px 12px; border-radius:12px; border:0; font-weight:700; box-shadow:0 10px 24px rgba(245,127,88,0.16); }
+
+/* Modal overlay */
+.modal-back { position:fixed; left:0; top:0; right:0; bottom:0; background: rgba(0,0,0,0.35); display:flex; align-items:center; justify-content:center; z-index:60; }
+.modal { background:var(--panel); padding:14px; border-radius:12px; width:90%; max-width:380px; box-shadow:0 16px 40px rgba(0,0,0,0.2); }
+.modal h2 { margin:0 0 8px 0; color:var(--accent-dark); font-size:16px; }
+.modal p { margin:6px 0; color:#222; font-size:14px; }
+.modal .actions { display:flex; justify-content:center; margin-top:12px; gap:8px; }
+
+/* How-to overlay (first-time per day) */
+.howto { position:fixed; left:12px; right:12px; top:14%; z-index:70; background:var(--panel); padding:12px; border-radius:12px; box-shadow:0 20px 46px rgba(0,0,0,0.2); }
+
+/* Confetti canvas */
+#confetti { position:fixed; left:0; top:0; width:100%; height:100%; pointer-events:none; z-index:55; display:none; }
+
+/* small-screen tweaks */
+@media (max-width:360px){
+  .hud { padding:6px 10px; }
+  .modal { padding:12px; }
+  .howto { top:8%; }
+}
+</style>
+</head>
+<body>
+
+  <!-- Header -->
+  <div class="header">
+    <div style="width:36px"></div>
+    <div class="title">
+      <h1>Poornata Jump</h1>
+      <small>Modern flat • retro gameplay</small>
+    </div>
+    <div style="text-align:right">
+      <div id="userName" style="font-weight:700;color:var(--accent)"></div>
+      <div style="font-size:11px;color:var(--muted)">Best: <span id="bestJump">--</span></div>
+    </div>
+  </div>
+
+  <!-- HUD -->
+  <div class="hud">
+    <div class="stat">Level: <span id="level">1</span></div>
+    <div class="stat">Height: <span id="height">0</span> px</div>
+  </div>
+
+  <!-- Stage -->
+  <div class="stage">
+    <canvas id="game"></canvas>
+  </div>
+
+  <!-- Controls -->
+  <div class="controls">
+    <div class="zone" id="leftZone" aria-label="left touch"></div>
+    <div class="buttons">
+      <button id="pause" class="btn">Pause</button>
+      <button id="restart" class="btn" style="background:#fff;color:var(--accent);border:1px solid rgba(0,0,0,0.06)">Restart</button>
+    </div>
+    <div class="zone" id="rightZone" aria-label="right touch"></div>
+  </div>
+
+  <!-- Confetti canvas -->
+  <canvas id="confetti"></canvas>
+
+  <!-- modal root -->
+  <div id="modalRoot" style="display:none"></div>
+
+  <!-- how-to (daily) -->
+  <div id="howto" class="howto" style="display:none">
+    <h3 style="margin:0 0 8px 0;color:var(--accent-dark);font-weight:700">How to play</h3>
+    <p style="margin:6px 0;color:#333">Tap the left or right zones to move. Land on platforms to bounce higher. Reach new levels to see a short trivia about Aditya Birla Group. How-to appears once per day.</p>
+    <div style="text-align:center;margin-top:10px"><button id="howtoClose" class="btn">Got it</button></div>
+  </div>
+
+<script>
+/* ================= Poornata Jump single-file JS ===================
+   - Uses a CORS proxy (allorigins) to fetch adityabirla.com content once at start.
+   - Caches fetched trivia in memory for smooth play.
+   - If fetching fails, uses offline TRIVIA.
+   - Confetti runs only when modal is open and stops cleanly.
+   ==================================================================*/
+
+/* ---------- CONFIG ---------- */
+const CONFIG = {
+  CORS_PROXY: 'https://api.allorigins.win/raw?url=', // reliable free proxy
+  TARGET_SITE: 'https://www.adityabirla.com/',
+  GRAVITY: 0.26,
+  JUMP_VELOCITY: -8.2,
+  HORIZ_SPEED: 3.4,
+  PLATFORM_GAP: 72,
+  INIT_PLATFORMS: 8,
+  LEVEL_STEP: 800
+};
+
+/* ---------- offline fallback trivia ---------- */
+const OFFLINE_TRIVIA = [
+  "Aditya Birla Group operates in 36 countries across multiple sectors.",
+  "ABG is known for combining business with social responsibility.",
+  "The group has a long legacy and global presence in manufacturing and services.",
+  "Poornata helps enhance employee experience across ABG companies."
+];
+
+const MOTIVATION = [
+  "Nice try — practice and you'll jump higher!",
+  "You're improving — keep going!",
+  "Small steps lead to big heights!",
+  "Come back tomorrow for a fresh run!"
+];
+
+/* ---------- DOM ---------- */
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const confettiCanvas = document.getElementById('confetti');
+const confettiCtx = confettiCanvas.getContext('2d');
+const leftZone = document.getElementById('leftZone');
+const rightZone = document.getElementById('rightZone');
+const pauseBtn = document.getElementById('pause');
+const restartBtn = document.getElementById('restart');
+const modalRoot = document.getElementById('modalRoot');
+const howto = document.getElementById('howto');
+const howtoClose = document.getElementById('howtoClose');
+const levelEl = document.getElementById('level');
+const heightEl = document.getElementById('height');
+const bestJumpEl = document.getElementById('bestJump');
+const userNameEl = document.getElementById('userName');
+
+/* ---------- runtime state ---------- */
+let DPR = window.devicePixelRatio || 1;
+let canvasW = 360, canvasH = 640;
+let player = { x:180, y:480, vx:0, vy:0, r:14 };
+let platforms = [];
+let worldHeight = 0, highestJump = 0;
+let level = 1;
+let running = true, paused = false;
+let confettiActive = false, confettiParticles = [];
+let lastTS = 0;
+let username = '';
+let triviaCache = []; // fetched at start
+let prefetched = false;
+
+/* ---------- helpers: resize ---------- */
+function resize(){
+  const maxW = Math.min(window.innerWidth - 20, 420);
+  const cssW = Math.max(320, maxW);
+  const cssH = Math.max(520, window.innerHeight - 220);
+  canvas.style.width = cssW + 'px';
+  canvas.style.height = cssH + 'px';
+  DPR = window.devicePixelRatio || 1;
+  canvas.width = Math.floor(cssW * DPR);
+  canvas.height = Math.floor(cssH * DPR);
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  confettiCanvas.width = Math.floor(window.innerWidth * DPR);
+  confettiCanvas.height = Math.floor(window.innerHeight * DPR);
+  confettiCtx.setTransform(DPR,0,0,DPR,0,0);
+}
+window.addEventListener('resize', resize);
+
+/* ---------- WebAudio beep ---------- */
+const audioCtx = window.AudioContext ? new window.AudioContext() : null;
+function beep(freq=720, time=0.09){
+  if(!audioCtx) return;
+  if(audioCtx.state === 'suspended') audioCtx.resume();
+  const o = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  o.type = 'sine';
+  o.frequency.value = freq;
+  o.connect(g); g.connect(audioCtx.destination);
+  g.gain.value = 0.0001;
+  o.start();
+  g.gain.exponentialRampToValueAtTime(0.12, audioCtx.currentTime + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + time);
+  setTimeout(()=>{ try { o.stop(); } catch(e){} }, (time+0.05)*1000);
+}
+
+/* ---------- fetch & parse trivia from site via CORS proxy ---------- */
+async function fetchTriviaFromSite(){
+  try {
+    const resp = await fetch(CONFIG.CORS_PROXY + encodeURIComponent(CONFIG.TARGET_SITE), { cache: 'no-cache' });
+    if(!resp.ok) throw new Error('fetch failed');
+    const html = await resp.text();
+    // extract text blocks that mention "Aditya" or "Birla" — naive but effective
+    const matches = [];
+    // remove scripts/styles
+    const cleaned = html.replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi,'').replace(/<style[\s\S]*?>[\s\S]*?<\/style>/gi,'');
+    // get paragraphs
+    const paragraphRegex = /<p[^>]*>(.*?)<\/p>/gi;
+    let m;
+    while((m = paragraphRegex.exec(cleaned)) !== null){
+      const txt = m[1].replace(/<[^>]+>/g,'').replace(/\s+/g,' ').trim();
+      if(/aditya|birla/i.test(txt) && txt.length>40 && txt.length<320){
+        matches.push(txt);
+      }
+    }
+    // also try meta description
+    if(matches.length === 0){
+      const metaRegex = /<meta[^>]*name=["']description["'][^>]*content=["']([^"']+)["']/i;
+      const mm = metaRegex.exec(html);
+      if(mm && mm[1]) matches.push(mm[1].trim());
+    }
+    // dedupe and return up to 8 facts
+    const unique = Array.from(new Set(matches)).slice(0,8);
+    return unique.length ? unique : null;
+  } catch(err) {
+    console.warn('Trivia fetch failed', err);
+    return null;
+  }
+}
+
+/* ---------- platform spawn ---------- */
+function spawnInitial(){
+  platforms = [];
+  const baseY = canvas.clientHeight - 40;
+  platforms.push({ x: player.x - 60, y: baseY, w: 120, moving:false, speed:0, dir:1});
+  for(let i=1;i<CONFIG.INIT_PLATFORMS;i++){
+    const y = baseY - i * CONFIG.PLATFORM_GAP;
+    const w = 64 + Math.random()*60;
+    const x = Math.random() * (canvas.clientWidth - w);
+    const moving = Math.random() < 0.18;
+    platforms.push({ x,y,w,moving,speed:(moving?0.45+Math.random():0),dir: Math.random()<0.5?1:-1});
+  }
+}
+
+/* ---------- collision / landing ---------- */
+function landCheck(){
+  if(player.vy <= 0) return false;
+  const bottom = player.y + player.r;
+  for(const p of platforms){
+    const top = p.y;
+    if(bottom <= top + 6 && bottom + player.vy >= top - 2){
+      if((player.x + player.r) > p.x && (player.x - player.r) < (p.x + p.w)){
+        player.y = top - player.r - 0.5;
+        player.vy = CONFIG.JUMP_VELOCITY * (1 + Math.min(0.25, (level-1)*0.02));
+        beep(640,0.08);
+        navigator.vibrate && navigator.vibrate(20);
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/* ---------- update/draw loop ---------- */
+function update(){
+  if(paused || !running) return;
+  // horizontal wrap
+  player.x += player.vx;
+  if(player.x < -player.r) player.x = canvas.clientWidth + player.r;
+  if(player.x > canvas.clientWidth + player.r) player.x = -player.r;
+  // gravity
+  player.vy += CONFIG.GRAVITY;
+  player.y += player.vy;
+  // landing
+  landCheck();
+  // scroll if player above threshold
+  const scrollT = canvas.clientHeight * 0.45;
+  if(player.y < scrollT){
+    const dy = scrollT - player.y;
+    player.y = scrollT;
+    for(const p of platforms) p.y += dy;
+    worldHeight += dy;
+    if(worldHeight > highestJump){
+      highestJump = Math.round(worldHeight);
+      heightEl.textContent = highestJump;
+    }
+  }
+  // remove offscreen
+  for(let i=platforms.length-1;i>=0;i--){
+    if(platforms[i].y > canvas.clientHeight + 80) platforms.splice(i,1);
+  }
+  while(platforms.length < CONFIG.INIT_PLATFORMS + Math.floor(level*0.6)){
+    const w = 64 + Math.random()*60;
+    const x = Math.random() * (canvas.clientWidth - w);
+    const y = -Math.random()*60;
+    const moving = Math.random() < Math.min(0.35, 0.08 + level*0.03);
+    platforms.push({ x,y,w,moving,speed:(moving?0.5+Math.random()*0.6:0),dir: Math.random()<0.5?1:-1 });
+  }
+  // moving platforms
+  for(const p of platforms){
+    if(p.moving){
+      p.x += p.speed * p.dir;
+      if(p.x <= 0 || (p.x + p.w >= canvas.clientWidth)) p.dir *= -1;
+    }
+  }
+  // fall below
+  if(player.y - player.r > canvas.clientHeight + 60) onGameOver();
+  // level check
+  const newLevel = Math.floor(worldHeight/CONFIG.LEVEL_STEP) + 1;
+  if(newLevel > level){
+    level = newLevel; levelEl.textContent = level;
+    // show trivia for this level
+    showTrivia(level);
+  }
+}
+
+function draw(){
+  // clear
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  // background subtle band
+  ctx.fillStyle = 'rgba(255,255,255,0.03)';
+  ctx.fillRect(0,0,canvas.clientWidth, canvas.clientHeight);
+  // draw platforms
+  for(const p of platforms){
+    // shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.06)';
+    ctx.fillRect(p.x+2, p.y+6, p.w, 10);
+    // body
+    ctx.fillStyle = '#fff';
+    roundRect(ctx, p.x, p.y, p.w, 12, 8, true);
+    // accent stripe
+    ctx.fillStyle = 'rgba(245,127,88,0.08)';
+    ctx.fillRect(p.x+6, p.y+6, Math.min(40, p.w-12), 6);
+  }
+  // draw player
+  ctx.beginPath(); ctx.fillStyle = CONFIG.ACCENT; ctx.arc(player.x, player.y, player.r, 0, Math.PI*2); ctx.fill();
+  // eye
+  ctx.beginPath(); ctx.fillStyle = '#fff'; ctx.arc(player.x + player.r*0.28, player.y - 4, 3.6, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.fillStyle = '#000'; ctx.arc(player.x + player.r*0.34, player.y - 3.6, 1.4, 0, Math.PI*2); ctx.fill();
+}
+
+function roundRect(ctx,x,y,w,h,r,fill){
+  if(fill){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); ctx.fill(); }
+}
+
+/* ---------- confetti (modal overlay) ---------- */
+function startConfetti(){
+  confettiActive = true;
+  confettiCanvas.style.display = 'block';
+  confettiParticles = [];
+  const Wc = confettiCanvas.width / (DPR||1);
+  const Hc = confettiCanvas.height / (DPR||1);
+  for(let i=0;i<120;i++){
+    confettiParticles.push({
+      x: Math.random()*Wc, y: Math.random()*-Hc, r: Math.random()*6+3,
+      color: ['#F57F58','#FFB86B','#FFD85A','#FF7A5A'][Math.floor(Math.random()*4)],
+      tilt: Math.random()*10-5, speed: 1 + Math.random()*3
+    });
+  }
+}
+function stopConfetti(){
+  confettiActive = false;
+  confettiCanvas.style.display = 'none';
+  confettiParticles = [];
+  confettiCtx.clearRect(0,0,confettiCanvas.width, confettiCanvas.height);
+}
+function drawConfetti(){
+  if(!confettiActive) return;
+  const Wc = confettiCanvas.width / (DPR||1);
+  const Hc = confettiCanvas.height / (DPR||1);
+  confettiCtx.clearRect(0,0,confettiCanvas.width, confettiCanvas.height);
+  for(const p of confettiParticles){
+    confettiCtx.beginPath(); confettiCtx.fillStyle = p.color;
+    confettiCtx.ellipse(p.x, p.y, p.r, p.r*0.6, p.tilt, 0, Math.PI*2); confettiCtx.fill();
+    p.y += p.speed;
+    p.x += Math.sin(p.y*0.02);
+    if(p.y > Hc + 20){ p.y = -10; p.x = Math.random()*Wc; }
+  }
+}
+
+/* ---------- modal helpers ---------- */
+function showModal({title,body,ctaText,cta}){
+  modalRoot.innerHTML = '';
+  const back = document.createElement('div'); back.className = 'modal-back';
+  const m = document.createElement('div'); m.className = 'modal';
+  const h = document.createElement('h2'); h.innerHTML = title;
+  const p = document.createElement('p'); p.innerHTML = body;
+  const actions = document.createElement('div'); actions.className = 'actions';
+  const btn = document.createElement('button'); btn.textContent = ctaText;
+  btn.addEventListener('click', ()=>{ cta && cta(); });
+  actions.appendChild(btn);
+  m.appendChild(h); m.appendChild(p); m.appendChild(actions);
+  back.appendChild(m);
+  modalRoot.appendChild(back);
+  modalRoot.style.display = 'block';
+}
+function closeModal(){ modalRoot.innerHTML=''; modalRoot.style.display='none'; }
+
+/* ---------- fetch & cache trivia once at start ---------- */
+async function prefetchTrivia(){
+  try {
+    const results = await fetchTriviaFromSite();
+    if(results && results.length) {
+      triviaCache = results;
+    } else {
+      triviaCache = OFFLINE_TRIVIA.slice();
+    }
+  } catch(e){
+    triviaCache = OFFLINE_TRIVIA.slice();
+  } finally {
+    prefetched = true;
+  }
+}
+
+/* ---------- show trivia overlay for level ---------- */
+async function showTrivia(lvl){
+  paused = true;
+  stopConfetti();
+  // start confetti while modal up
+  startConfetti();
+  let fact = null;
+  if(prefetched && triviaCache.length) fact = triviaCache[Math.floor(Math.random()*triviaCache.length)];
+  else {
+    // try to fetch on demand (fallback safe)
+    const res = await fetchTriviaFromSite();
+    fact = (res && res.length) ? res[Math.floor(Math.random()*res.length)] : OFFLINE_TRIVIA[Math.floor(Math.random()*OFFLINE_TRIVIA.length)];
+  }
+  beep(920 + lvl*18, 0.15);
+  navigator.vibrate && navigator.vibrate([40,20,40]);
+  showModal({
+    title: `Level ${lvl}`,
+    body: `<div style="font-weight:700;margin-bottom:8px">Trivia</div><div>${fact}</div>`,
+    ctaText: 'Continue',
+    cta: ()=>{ stopConfetti(); closeModal(); paused = false; }
+  });
+}
+
+/* ---------- game over ---------- */
+function onGameOver(){
+  running = false;
+  stopConfetti();
+  // best update
+  const prev = parseInt(localStorage.getItem(`poornata_best_${username}`) || '0', 10);
+  if(!prev || highestJump > prev) localStorage.setItem(`poornata_best_${username}`, String(highestJump));
+  const message = `Highest Jump: <b>${highestJump}</b> px<br>` + (highestJump > prev ? 'New best!' : MOTIVATION[Math.floor(Math.random()*MOTIVATION.length)]);
+  showModal({
+    title: 'Game Over',
+    body: message,
+    ctaText: 'Play Again',
+    cta: ()=>{ closeModal(); resetGame(); }
+  });
+}
+
+/* ---------- reset game ---------- */
+function resetGame(){
+  stopConfetti();
+  lastTS = 0;
+  worldHeight = 0; highestJump = 0; level = 1;
+  levelEl.textContent = '1'; heightEl.textContent = '0';
+  player.x = Math.max(40, canvas.clientWidth/2); player.y = canvas.clientHeight - 120;
+  player.vx = 0; player.vy = 0;
+  running = true; paused = false;
+  spawnInitial();
+  // increment plays counter
+  const playsKey = `poornata_plays_${username}`;
+  localStorage.setItem(playsKey, String((parseInt(localStorage.getItem(playsKey) || '0',10) || 0) + 1));
+  // update best display
+  const b = parseInt(localStorage.getItem(`poornata_best_${username}`) || '0',10);
+  bestJumpEl.textContent = b ? b : '--';
+}
+
+/* ---------- spawn initial platforms ---------- */
+function spawnInitial(){
+  platforms = [];
+  const baseY = canvas.clientHeight - 40;
+  platforms.push({ x: player.x - 60, y: baseY, w: 120, moving: false, speed:0, dir:1 });
+  for(let i=1;i<CONFIG.INIT_PLATFORMS;i++){
+    const y = baseY - i*CONFIG.PLATFORM_GAP;
+    const w = 64 + Math.random()*60;
+    const x = Math.random() * (canvas.clientWidth - w);
+    const moving = Math.random() < 0.2;
+    platforms.push({ x,y,w,moving,speed:(moving? 0.4 + Math.random():0), dir: Math.random()<0.5?1:-1 });
+  }
+}
+
+/* ---------- spawn small helper ---------- */
+function rand(min,max){ return min + Math.random()*(max-min); }
+
+/* ---------- fetch parser for the target site ---------- */
+async function fetchTriviaFromSite(){
+  try {
+    const url = CONFIG.CORS_PROXY + encodeURIComponent(CONFIG.TARGET_SITE);
+    const r = await fetch(url, { cache: 'no-cache' });
+    if(!r.ok) throw new Error('fetch error');
+    const html = await r.text();
+    // naive extraction: remove scripts/styles and pull <p> text that mention 'Aditya' or 'Birla'
+    const clean = html.replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi,'').replace(/<style[\s\S]*?>[\s\S]*?<\/style>/gi,'');
+    const pRegex = /<p[^>]*>(.*?)<\/p>/gi;
+    let m, found=[];
+    while((m = pRegex.exec(clean)) !== null){
+      let t = m[1].replace(/<[^>]+>/g,'').replace(/\s+/g,' ').trim();
+      if(/aditya|birla/i.test(t) && t.length > 40 && t.length < 320){
+        found.push(t);
+      }
+    }
+    // meta description fallback
+    if(found.length === 0){
+      const meta = /<meta[^>]*name=["']description["'][^>]*content=["']([^"']+)["']/i.exec(html);
+      if(meta && meta[1]) found.push(meta[1].trim());
+    }
+    // dedupe
+    const uniq = Array.from(new Set(found)).slice(0,8);
+    return uniq.length ? uniq : null;
+  } catch(err) {
+    console.warn('Fetch trivia error', err);
+    return null;
+  }
+}
+
+/* ---------- input handling ---------- */
+leftZone.addEventListener('touchstart', e=>{ e.preventDefault(); player.vx = -CONFIG.HORIZ_SPEED; });
+leftZone.addEventListener('touchend', e=>{ e.preventDefault(); player.vx = 0; });
+rightZone.addEventListener('touchstart', e=>{ e.preventDefault(); player.vx = CONFIG.HORIZ_SPEED; });
+rightZone.addEventListener('touchend', e=>{ e.preventDefault(); player.vx = 0; });
+
+canvas.addEventListener('pointerdown', e=>{
+  const rect = canvas.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  player.vx = x < rect.width/2 ? -CONFIG.HORIZ_SPEED : CONFIG.HORIZ_SPEED;
+  setTimeout(()=> player.vx = 0, 140);
+});
+
+/* pause / restart */
+pauseBtn.addEventListener('click', ()=>{ paused = !paused; pauseBtn.textContent = paused ? 'Resume' : 'Pause'; });
+restartBtn.addEventListener('click', ()=>{ resetGame(); });
+
+/* how-to daily / username daily */
+function showHowToOnceDaily(){
+  const key = 'poornata_howto_day';
+  const today = new Date().toDateString();
+  if(localStorage.getItem(key) !== today){
+    howto.style.display = 'block';
+    howtoClose.addEventListener('click', ()=>{ howto.style.display='none'; localStorage.setItem(key, today); });
+  }
+}
+function promptNameOnceDaily(){
+  const key = 'poornata_name_day';
+  const today = new Date().toDateString();
+  let name = localStorage.getItem('poornata_name') || '';
+  if(!name || localStorage.getItem(key) !== today){
+    const n = prompt('Enter your name for today\'s best score:', name || '');
+    name = (n && n.trim()) ? n.trim() : (name || 'Player');
+    localStorage.setItem('poornata_name', name);
+    localStorage.setItem(key, today);
+  }
+  username = name;
+  userNameEl.textContent = username;
+}
+
+/* ---------- main loop ---------- */
+function loop(ts){
+  if(!lastTS) lastTS = ts;
+  const dt = ts - lastTS;
+  lastTS = ts;
+  if(!paused && running){
+    update();
+    draw();
+  }
+  if(confettiActive) drawConfetti();
+  requestAnimationFrame(loop);
+}
+
+/* ---------- init ---------- */
+function init(){
+  resize();
+  promptNameOnceDaily();
+  prefetchTrivia(); // start fetch in background
+  spawnInitial();
+  resetGame();
+  showHowToOnceDaily();
+  requestAnimationFrame(loop);
+  // load best
+  const b = parseInt(localStorage.getItem(`poornata_best_${username}`) || '0',10);
+  bestJumpEl.textContent = b ? b : '--';
+}
+
+/* start prefetch */
+async function prefetchTrivia(){
+  const t = await fetchTriviaFromSite();
+  if(t && t.length) triviaCache = t;
+  else triviaCache = OFFLINE_TRIVIA.slice ? OFFLINE_TRIVIA.slice() : OFFLINE_TRIVIA;
+  prefetched = true;
+}
+
+/* run */
+init();
+
+/* expose reset for debug */
+window.poornataReset = resetGame;
+
+</script>
+</body>
+</html>
